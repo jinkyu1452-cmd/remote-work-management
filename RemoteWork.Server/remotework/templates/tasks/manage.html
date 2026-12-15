@@ -1,0 +1,44 @@
+{% extends 'base.html' %}
+{% block title %}{{ action_label }}{% endblock %}
+{% block extra_head %}<link rel="stylesheet" href="{{ url_for('static', filename='tasks.css') }}">{% if action == 'edit' and attachment_config %}<script src="{{ url_for('static', filename='task_attachments.js') }}" defer></script>{% endif %}{% endblock %}
+{% block content %}
+<div class="task-page">
+<a class="task-back" href="{{ url_for('task_web.detail', task_id=draft.target|int, **filters) }}">← 업무 상세로</a>
+<p class="eyebrow">TASK MANAGEMENT</p><h1>{{ action_label }}</h1>
+<section class="card"><h2>{{ draft.before.title }}</h2><p class="muted">이 화면을 처음 열었을 때의 업무를 기준으로 변경합니다. 후보를 검색해도 기준과 선택은 유지됩니다.</p>
+<a href="{{ source_url }}">최신 업무를 다시 불러오기 (입력한 변경 내용 초기화)</a></section>
+{% if error %}{% include 'tasks/_write_error.html' %}{% endif %}
+<form class="task-create-form" method="post" action="{{ source_url }}">
+<input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+<input type="hidden" name="draft_ticket" value="{{ draft_ticket }}">
+{% if action == 'edit' %}
+<section class="card"><h2>업무 정보</h2>
+<label for="task-title">업무 제목</label><input id="task-title" name="title" value="{{ fields.title }}" maxlength="400">
+<label for="task-description">업무 내용</label><textarea id="task-description" name="description" rows="6">{{ fields.description }}</textarea>
+<div class="task-date-inputs"><div><label for="task-start">시작일</label><input id="task-start" type="date" name="start_date" value="{{ fields.start_date }}"></div><div><label for="task-due">마감일</label><input id="task-due" type="date" name="due_date" value="{{ fields.due_date }}"></div></div>
+<p class="muted">진행전 업무의 제목·내용·시작일·마감일을 변경합니다. 새 마감일은 한국 시간 기준 오늘 또는 그 이후여야 합니다.</p></section>
+{% else %}
+<section class="card"><h2>{% if action == 'reassign' %}업무 담당자 선택{% else %}업무 관리자 선택{% endif %}</h2>
+{% if action == 'reassign' %}<p>현재 담당자: {{ draft.before.assignee_label }}</p><p class="muted">진행전 업무에 새 담당자 1명을 배정합니다. 기존 배정 기록은 보존됩니다.</p>
+{% else %}<p class="muted">활성 관리자를 최소 1명 지정합니다. 자신과 등록자도 제외할 수 있으며, 제외 후에는 해당 업무의 관리 권한이 없어집니다. 사용할 수 없는 기존 관리자는 직접 해제해 주세요.</p>{% endif %}
+<div class="task-candidate-search"><div><label for="task-candidate-search">이름·부서 검색</label><input id="task-candidate-search" name="q" value="{{ q }}" maxlength="80"></div><div><label for="task-candidate-page">후보 페이지</label><input id="task-candidate-page" type="number" name="page" value="{{ page }}" min="1" max="1000000"></div><button type="submit" name="op" value="search">후보 검색</button></div>
+{% if action == 'reassign' %}
+<label for="task-assignee">업무 담당자 1명</label><select id="task-assignee" name="assignee_id"><option value="">담당자를 선택하세요</option>
+{% set visible = choices['items']|map(attribute='id')|list %}
+{% for candidate in selected if candidate.id not in visible %}<option value="{{ candidate.id }}" selected>{{ candidate.selection_label }} {% if candidate.unavailable %}(사용 불가){% else %}(현재 선택){% endif %}</option>{% endfor %}
+{% for candidate in choices['items'] %}<option value="{{ candidate.id }}" {% if fields.assignee_id == candidate.id|string %}selected{% endif %}>{{ candidate.selection_label }}</option>{% endfor %}</select>
+{% else %}
+<fieldset class="task-manager-options"><legend>업무 관리자 (최소 1명, 화면 선택 최대 100명)</legend>
+{% set visible = choices['items']|map(attribute='id')|list %}
+{% for candidate in selected_managers if candidate.id not in visible %}<label class="task-checkbox"><input type="checkbox" name="manager_user_ids" value="{{ candidate.id }}" checked>{{ candidate.selection_label }} {% if candidate.unavailable %}(사용 불가 · 해제 필요){% else %}(현재 선택){% endif %}</label>{% endfor %}
+{% for candidate in choices['items'] %}<label class="task-checkbox"><input type="checkbox" name="manager_user_ids" value="{{ candidate.id }}" {% if candidate.id in managers %}checked{% endif %}>{{ candidate.selection_label }}</label>{% endfor %}
+{% if not choices['items'] %}<p class="muted">검색 조건에 맞는 관리자 후보가 없습니다.</p>{% endif %}
+</fieldset>
+{% endif %}
+<p class="muted">후보 {{ choices.total }}명 · {{ page }}페이지 · 페이지당 20명</p></section>
+{% endif %}
+{% if action == 'edit' and attachment_config %}{% include 'tasks/_attachments.html' %}{% endif %}
+<section class="card"><p>변경 내용을 확인한 뒤 별도 확인 화면에서 실행합니다.</p><button type="submit" name="op" value="prepare">변경 내용 확인</button></section>
+</form>
+</div>
+{% endblock %}

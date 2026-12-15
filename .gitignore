@@ -1,0 +1,62 @@
+**/bin/
+**/obj/
+.vs/
+*.user
+*.suo
+
+# Local project documents are published only on explicit request.
+/DOCX/
+
+# Local settings, credentials and generated artifacts
+.env
+.env.*
+!.env.example
+**/.venv/
+**/__pycache__/
+*.py[cod]
+**/.pytest_cache/
+**/instance/
+/Desktop/
+/work/
+
+# This PC's desktop launcher contains an absolute local path.
+/원격 근무 관리.lnk
+
+# Private device diagnostics and recovery handoff stay on the operator PC.
+/장비 복구/
+/장비 복구 패키지_*.zip
+
+# Build and local environment
+.vs/
+.vscode/
+**/bin/
+**/obj/
+**/x64/Debug/
+**/x64/Release/
+*.user
+*.suo
+.venv*/
+venv/
+.python311/
+__pycache__/
+.pytest_cache/
+node_modules/
+# Private settings and runtime data
+.env
+.env.local
+*.db
+*.sqlite*
+*.log
+*api_key*.txt
+*api_token*.txt
+credentials.json
+robot.yaml
+appsettings.Local.json
+# Download models separately; demo videos use Releases
+*.onnx
+*.pth
+*.pt
+easyocr_models/
+*.zip
+.DS_Store
+Thumbs.db

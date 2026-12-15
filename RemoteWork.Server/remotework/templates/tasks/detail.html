@@ -1,0 +1,63 @@
+{% extends 'base.html' %}
+{% block title %}업무 상세{% endblock %}
+{% block extra_head %}<link rel="stylesheet" href="{{ url_for('static', filename='tasks.css') }}"><script src="{{ url_for('static', filename='task_attachments.js') }}" defer></script>{% endblock %}
+{% block content %}
+<div class="task-page">
+<a class="task-back" href="{{ back_url }}">← 업무 목록으로</a>
+<a class="task-refresh" href="{{ url_for('task_web.detail', task_id=task.task_id, **filters) }}">업무 정보 새로고침</a>
+<p class="eyebrow">TASK DETAIL</p><h1 class="task-detail-title">{{ task.title }}</h1>
+<section class="card" aria-labelledby="task-info-heading">
+<h2 id="task-info-heading">업무 정보</h2>
+<dl class="task-info"><dt>업무 번호</dt><dd>{{ task.task_id }}</dd><dt>담당자</dt><dd>{{ task.assignee_name }}</dd><dt>상태</dt><dd><span class="task-state task-state-{{ task.task_status }}">{{ status_labels[task.task_status] }}</span>{% if task.get('is_cancelled') %}<span class="task-cancelled">취소됨</span>{% endif %}</dd><dt>시작일</dt><dd><time datetime="{{ task.start_date }}">{{ task.start_date }}</time></dd><dt>마감일</dt><dd><time datetime="{{ task.due_date }}">{{ task.due_date }}</time></dd></dl>
+</section>
+{% if lifecycle_context and lifecycle_context.cancellation %}
+<section class="card task-lifecycle-card task-cancellation-card" aria-labelledby="task-cancellation-heading">
+<h2 id="task-cancellation-heading">업무 취소 정보</h2>
+<p class="muted">업무 상태는 취소 전 상태를 표시합니다.</p>
+<dl class="task-lifecycle-info"><dt>취소 일시</dt><dd><time datetime="{{ lifecycle_context.cancellation.cancelled_at }}">{{ lifecycle_context.cancellation.cancelled_at|replace('T', ' ')|replace('Z', ' UTC') }}</time></dd></dl>
+<h3>취소 사유</h3><div class="task-lifecycle-reason">{{ lifecycle_context.cancellation.reason }}</div>
+</section>
+{% endif %}
+{% if lifecycle_context and lifecycle_context.pending_extension %}
+{% set pending = lifecycle_context.pending_extension %}
+<section class="card task-lifecycle-card task-pending-extension-card" aria-labelledby="task-pending-extension-heading">
+<h2 id="task-pending-extension-heading">마감일 연장 대기</h2>
+<p class="muted">연장 신청이 아직 승인되지 않았습니다. 승인 전에는 업무 정보의 현재 마감일이 적용됩니다.</p>
+<dl class="task-lifecycle-info"><dt>신청 당시 마감일</dt><dd><time datetime="{{ pending.original_due_date }}">{{ pending.original_due_date }}</time></dd><dt>희망 마감일</dt><dd><time datetime="{{ pending.requested_due_date }}">{{ pending.requested_due_date }}</time></dd><dt>신청 일시</dt><dd><time datetime="{{ pending.created_at }}">{{ pending.created_at|replace('T', ' ')|replace('Z', ' UTC') }}</time></dd></dl>
+<h3>신청 사유</h3><div class="task-lifecycle-reason">{{ pending.reason }}</div>
+</section>
+{% endif %}
+<section class="card" aria-labelledby="task-description-heading"><h2 id="task-description-heading">업무 내용</h2><div class="task-description">{{ task.description }}</div></section>
+{% if management_actions %}
+<section class="card" aria-labelledby="task-management-heading"><h2 id="task-management-heading">업무 관리</h2>
+<div class="task-management-links">
+{% for action, label in [('edit', '업무 수정'), ('reassign', '담당자 변경'), ('managers', '관리자 변경')] if action in management_actions %}<a class="task-action-link" href="{{ url_for('task_web.manage', task_id=task.task_id, action=action, **filters) }}">{{ label }}</a>{% endfor %}
+</div></section>
+{% endif %}
+{% if lifecycle_actions %}
+<section class="card" aria-labelledby="task-lifecycle-actions-heading"><h2 id="task-lifecycle-actions-heading">취소·마감 연장</h2>
+{% if not lifecycle_context.write_enabled %}<p class="muted">현재 서버의 연결 확인이 필요해 실행은 사용할 수 없습니다. 신청 내용과 변경 기준은 확인할 수 있습니다.</p>{% endif %}
+<div class="task-management-links">
+{% for action, label in [('cancel', '업무 취소'), ('request-extension', '마감 연장 신청'), ('approve-extension', '연장 승인'), ('reject-extension', '연장 반려'), ('withdraw-extension', '연장 신청 철회')] if action in lifecycle_actions %}<a class="task-action-link" href="{{ url_for('task_web.lifecycle_action', task_id=task.task_id, action=action, **filters) }}">{{ label }}</a>{% endfor %}
+</div></section>
+{% endif %}
+{% if results_url %}
+<section class="card" aria-labelledby="task-results-heading"><h2 id="task-results-heading">업무 결과물</h2>
+<p class="muted">{% if results_view == 'read' %}지정 관리 업무의 결과물과 제출 이력을 읽기 전용으로 확인합니다.{% else %}현재 본인 업무의 결과물을 확인합니다. 제출 가능 여부는 결과물 화면에서 현재 상태와 권한을 다시 검사합니다.{% endif %} 결과물 화면의 ‘원래 업무로 돌아가 최신 정보 조회’를 누르면 이 업무와 조회 조건으로 돌아옵니다.</p>
+<a class="task-action-link" href="{{ results_url }}">{{ '결과물 읽기 전용 보기' if results_view == 'read' else '결과물 보기·제출' }}</a>
+</section>
+{% endif %}
+{% if has_review_requests and task.assignee_id == g.user.id and not task.get('is_cancelled') and task.task_status == 'submitted' %}
+<section class="card" aria-labelledby="task-review-request-heading"><h2 id="task-review-request-heading">검토 요청</h2><p class="muted">제출 완료된 결과의 기존 지정 검토자에게 별도 요청 내용을 전달합니다. 업무 상태와 제출 회차는 유지됩니다.</p><a class="task-action-link" href="{{ url_for('task_web.review_request', task_id=task.task_id, **filters) }}">검토 요청 작성</a><p><a href="{{ url_for('task_web.review_requests', scope='own') }}">보낸 검토 요청 보기</a></p></section>
+{% endif %}
+{% if has_start and task.assignee_id == g.user.id and not task.get('is_cancelled') and task.task_status in ['not_started', 'returned'] %}
+<section class="card" aria-labelledby="task-start-heading">
+{% set action = 'accept' if task.task_status == 'not_started' else 'rework-start' %}
+<h2 id="task-start-heading">{{ '업무 수락' if action == 'accept' else '재작업 시작' }}</h2>
+<p class="muted">한국 시간 기준 시작일부터 마감일 당일까지 가능합니다. 현재 배정과 날짜를 다시 확인한 후 실행 내용을 표시합니다.</p>
+<form method="post" action="{{ url_for('task_web.start_prepare', task_id=task.task_id, action=action, **filters) }}"><input type="hidden" name="csrf_token" value="{{ csrf_token() }}"><button type="submit">{{ '업무 수락 내용 확인' if action == 'accept' else '재작업 시작 내용 확인' }}</button></form>
+</section>
+{% endif %}
+{% if attachment_config %}{% include 'tasks/_attachments.html' %}{% endif %}
+</div>
+{% endblock %}

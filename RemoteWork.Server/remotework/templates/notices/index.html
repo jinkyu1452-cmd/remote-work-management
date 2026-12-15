@@ -1,0 +1,25 @@
+{% extends 'notices/layout.html' %}
+{% block notices_content %}
+<div class="notice-client"><h1>공지사항</h1>
+{% for message in get_flashed_messages(category_filter=['notice']) %}<p class="notice-success" role="status">{{ message }}</p>{% endfor %}
+<div class="notice-client-grid"><div class="notice-client-left">
+<form class="notice-toolbar" method="get" action="{{ url_for('notice_web.index') }}">
+<label class="notice-sr-only" for="target">대상</label><select id="target" name="target"><option value="">전체</option>{% for t in targets %}<option value="{{ t }}" {% if target == t %}selected{% endif %}>{{ t }}</option>{% endfor %}</select>
+<input type="hidden" name="page" value="{{ data.page }}"><input type="hidden" name="list_target" value="{{ target }}">
+<input type="hidden" name="sort" value="{{ sort }}"><input type="hidden" name="direction" value="{{ direction }}"><input type="hidden" name="selected" id="notice-choice" value="{{ chosen_id or '' }}">
+<button type="submit">조회</button>{% if g.user.role == 'admin' %}<a class="notice-button" href="{{ url_for('notice_web.create') }}">공지사항 작성</a>{% endif %}</form>
+<section class="card notice-list" aria-labelledby="list-heading"><h2 id="list-heading">공지사항 목록</h2><span class="notice-sr-only">총 {{ data.total }}건</span>
+{% if data['items'] %}<div class="table-wrap"><table><colgroup><col class="notice-target-col"><col><col class="notice-author-col"><col class="notice-date-col"></colgroup><thead><tr>
+{% for key,label in [('target','대상'),('title','제목'),('author','작성자'),('created_at','등록일')] %}<th scope="col" {% if sort == key %}aria-sort="{{ 'ascending' if direction == 'asc' else 'descending' }}"{% endif %}><a href="{{ url_for('notice_web.index',target=target,page=1,sort=key,direction=('desc' if direction == 'asc' else 'asc') if sort == key else ('desc' if key == 'created_at' else 'asc')) }}">{{ label }}</a></th>{% endfor %}
+</tr></thead><tbody>{% for notice in data['items'] %}
+<tr data-notice-id="{{ notice.id }}" tabindex="0" aria-label="{{ notice.title }} 선택" {% if chosen_id == notice.id %}class="notice-selected" aria-selected="true"{% else %}aria-selected="false"{% endif %}>
+<td>{{ notice.target }}</td><td class="notice-title-cell">{% if notice.is_pinned %}<span class="notice-sr-only">상단 고정 </span>{% endif %}<a href="{{ url_for('notice_web.index',target=target,page=data.page,sort=sort,direction=direction,choice=notice.id) }}">{{ notice.title }}</a></td><td>{{ notice.author }}</td><td><time datetime="{{ notice.created_at }}">{{ notice.created_at|notice_date }}</time></td></tr>{% endfor %}</tbody></table></div>
+{% else %}<p class="notice-empty">등록된 공지사항이 없습니다.</p>{% endif %}
+{% if pages > 1 %}<nav class="notice-pages" aria-label="공지사항 페이지">{% if data.page > 1 %}<a href="{{ url_for('notice_web.index',target=target,page=data.page-1,sort=sort,direction=direction) }}">이전</a>{% endif %}<span>{{ data.page }} / {{ pages }} 페이지</span>{% if data.page < pages %}<a href="{{ url_for('notice_web.index',target=target,page=data.page+1,sort=sort,direction=direction) }}">다음</a>{% endif %}</nav>{% endif %}</section></div>
+<div class="notice-client-right"><section class="card notice-detail" aria-labelledby="detail-heading"><h2 id="detail-heading">공지사항 상세</h2><div class="notice-detail-scroll">
+{% if selected %}<div class="notice-detail-heading"><h3>{{ selected.title }}</h3>{% if g.user.role == 'admin' %}<a class="notice-delete-link" href="{{ url_for('notice_web.delete',notice_id=selected.id) }}">삭제</a>{% endif %}</div>
+<div class="notice-meta"><div>대상: {{ selected.target }}</div><div>작성자: {{ selected.author }}<span class="notice-meta-date">등록일: {{ selected.created_at|notice_date }}</span></div></div><div class="notice-body">{{ selected.content }}</div>
+{% if selected.attachment_names %}<div class="notice-attachments"><h3>첨부파일명</h3><ul>{% for name in selected.attachment_names %}<li>{{ name }}</li>{% endfor %}</ul><p class="muted">이전 공지는 파일명만 남아 있을 수 있습니다. 파일명만 저장된 첨부의 다운로드는 아직 지원하지 않습니다.</p><div data-notice-downloads="{{ selected.id }}" data-attachment-session="{{ attachment_session }}" data-csrf="{{ csrf_token() }}"></div></div>{% endif %}
+{% else %}<p class="notice-empty">{% if data['items'] %}목록에서 공지사항을 선택한 뒤 조회 버튼을 눌러 주세요.{% else %}조회할 공지사항이 없습니다.{% endif %}</p>{% endif %}</div></section>
+<section class="card notice-deadline" aria-labelledby="deadline-heading"><h2 id="deadline-heading">업무 마감 알림</h2><div class="notice-deadline-scroll"><p>업무 마감 알림은 아직 연결되지 않았습니다.</p></div></section>
+</div></div></div>{% endblock %}
